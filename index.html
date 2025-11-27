@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Medusa Inventory Pro</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primary: #7000ff;
+            --secondary: #00f2ff;
+            --bg: #0b0b14;
+            --panel: #151525;
+            --text: #ffffff;
+            --accent: #ff0055;
+            --warning: #ff9d00;
+            --danger: #ff3b3b;
+        }
+
+        * { box-sizing: border-box; font-family: 'Rajdhani', sans-serif; -webkit-tap-highlight-color: transparent; }
+        
+        body {
+            margin: 0; background: var(--bg); color: var(--text);
+            display: flex; height: 100vh; overflow: hidden;
+        }
+
+        /* --- LAYOUT --- */
+        .sidebar {
+            width: 90px; background: #090910; display: flex; flex-direction: column;
+            align-items: center; padding-top: 30px; border-right: 1px solid #333; z-index: 100;
+        }
+        .nav-btn {
+            background: none; border: none; color: #555; font-size: 28px;
+            margin-bottom: 40px; cursor: pointer; transition: 0.3s;
+        }
+        .nav-btn.active { color: var(--secondary); text-shadow: 0 0 10px var(--secondary); }
+
+        .main-content {
+            flex: 1; padding: 20px; overflow-y: auto;
+            background: radial-gradient(circle at top right, #1a1a40 0%, var(--bg) 60%);
+            padding-bottom: 100px;
+        }
+
+        header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px;
+        }
+        h1 { margin: 0; font-weight: 700; font-size: 22px; }
+        h1 span { color: var(--secondary); }
+
+        .section { display: none; animation: fadeIn 0.3s ease; }
+        .section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* --- CARDS & GRID --- */
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 15px; }
+
+        .card {
+            background: linear-gradient(145deg, #1a1a2e, #161625);
+            padding: 10px; border-radius: 12px; text-align: center;
+            border: 1px solid rgba(255,255,255,0.05); position: relative;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3); overflow: hidden;
+        }
+        
+        /* Out of Stock Style */
+        .card.out-stock { opacity: 0.5; pointer-events: none; filter: grayscale(1); }
+        .card.out-stock::after {
+            content: "OUT OF STOCK"; position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%) rotate(-15deg);
+            background: var(--danger); color: white; padding: 5px 10px;
+            font-size: 12px; border: 2px solid white; font-weight: bold; width: 120%;
+        }
+
+        .prod-img-box {
+            width: 100%; height: 100px; background: #000; border-radius: 8px;
+            margin-bottom: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden;
+        }
+        .prod-img-box img { width: 100%; height: 100%; object-fit: cover; }
+        .prod-img-box i { font-size: 30px; color: #333; }
+
+        .price { display: block; margin-top: 5px; font-size: 16px; font-weight: bold; color: var(--primary); }
+        
+        .badge-qty {
+            position: absolute; top: 5px; left: 5px; background: rgba(0,0,0,0.7);
+            color: white; font-size: 10px; padding: 2px 6px; border-radius: 4px;
+            border: 1px solid #555;
+        }
+
+        .badge-import {
+            position: absolute; top: 5px; right: 5px; background: var(--warning); color: black;
+            font-size: 9px; padding: 2px 6px; border-radius: 4px; font-weight: bold; z-index: 2;
+        }
+
+        /* --- INPUTS --- */
+        input, select {
+            width: 100%; padding: 12px; background: #0f0f18; border: 1px solid #333;
+            color: white; border-radius: 8px; margin-bottom: 12px; font-size: 16px;
+        }
+        
+        .file-upload {
+            border: 2px dashed #333; padding: 20px; text-align: center;
+            border-radius: 8px; margin-bottom: 15px; cursor: pointer;
+        }
+
+        button {
+            width: 100%; padding: 15px; border: none; border-radius: 8px; font-weight: bold;
+            font-size: 16px; cursor: pointer; text-transform: uppercase; margin-bottom: 10px;
+        }
+        .btn-primary { background: linear-gradient(90deg, var(--primary), #9d00ff); color: white; }
+        .btn-danger { background: var(--danger); color: white; padding: 5px; font-size: 12px; width: auto; }
+        .btn-stock { background: var(--secondary); color: black; padding: 5px 10px; font-size: 12px; width: auto; margin-right: 5px; }
+
+        /* --- CART & MODAL --- */
+        .cart-panel {
+            width: 350px; background: var(--panel); border-left: 1px solid #333;
+            display: flex; flex-direction: column; padding: 20px; z-index: 1000;
+        }
+        #fab-cart {
+            display: none; position: fixed; bottom: 80px; right: 20px;
+            width: 60px; height: 60px; background: var(--secondary); border-radius: 50%;
+            align-items: center; justify-content: center; font-size: 24px; color: #000; z-index: 500;
+            box-shadow: 0 0 20px rgba(0,242,255,0.4);
+        }
+
+        .modal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9); display: none; justify-content: center; align-items: center;
+            z-index: 2000; backdrop-filter: blur(5px);
+        }
+        .modal-content {
+            background: #1a1a2e; padding: 25px; border-radius: 20px; width: 90%; max-width: 400px;
+            border: 1px solid var(--primary); max-height: 90vh; overflow-y: auto;
+        }
+
+        /* --- MOBILE --- */
+        @media (max-width: 768px) {
+            body { flex-direction: column; }
+            .sidebar {
+                width: 100%; height: 70px; flex-direction: row; justify-content: space-around;
+                position: fixed; bottom: 0; left: 0; padding-top: 0; background: #111; border-top: 1px solid #333;
+            }
+            .cart-panel {
+                position: fixed; top: 0; right: 0; width: 100%; height: 100%;
+                transform: translateX(100%); transition: transform 0.3s;
+            }
+            .cart-panel.open { transform: translateX(0); }
+            #fab-cart { display: flex; }
+            #close-cart-btn { display: block !important; }
+        }
+
+        /* --- INVOICE PRINT --- */
+        #invoice-print { display: none; }
+        @media print {
+            body * { visibility: hidden; }
+            #invoice-print, #invoice-print * { visibility: visible; }
+            #invoice-print {
+                position: absolute; left: 0; top: 0; width: 100%;
+                padding: 10mm; background: white; color: black;
+                font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            }
+            .inv-header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 20px; }
+            .inv-logo { font-size: 24px; font-weight: bold; }
+            .inv-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 12px; }
+            .inv-table th { text-align: left; border-bottom: 1px solid #000; }
+            .inv-table td { padding: 5px 0; border-bottom: 1px dotted #ccc; }
+            .inv-totals { text-align: right; font-size: 14px; }
+            .inv-footer { text-align: center; margin-top: 30px; font-size: 10px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="main-content">
+        <header>
+            <div><h1>MEDUSA <span>PRO</span></h1><small id="sysDate" style="color:#888;"></small></div>
+        </header>
+
+        <div id="pos" class="section active">
+            <h2 style="color:var(--secondary); font-size:18px;">Catalog</h2>
+            <div class="grid" id="posGrid"></div>
+        </div>
+
+        <div id="inventory" class="section">
+            <h2 style="color:var(--secondary); font-size:18px;">Manage Stock</h2>
+            
+            <div style="background:rgba(255,255,255,0.05); padding:15px; border-radius:10px; margin-bottom:20px;">
+                <div class="file-upload" onclick="document.getElementById('imgInput').click()">
+                    <i class="fas fa-camera" style="font-size:24px; color:#888;"></i>
+                    <div style="font-size:12px; color:#888;">Tap for Photo</div>
+                    <input type="file" id="imgInput" accept="image/*" style="display:none" onchange="previewImage()">
+                </div>
+                <div id="imgPreview" style="display:none; text-align:center; margin-bottom:10px;">
+                    <img id="previewTag" src="" style="width:50px; height:50px; border-radius:5px; object-fit:cover;">
+                </div>
+
+                <input type="text" id="newProdName" placeholder="Item Name">
+                <div style="display:flex; gap:10px;">
+                    <input type="number" id="newProdPrice" placeholder="Price (LKR)">
+                    <input type="number" id="newProdQty" placeholder="Qty">
+                </div>
+                <select id="newProdType">
+                    <option value="stock">In Stock</option>
+                    <option value="import">Import (14 Days)</option>
+                </select>
+                <button class="btn-primary" onclick="addNewProduct()">Save Item</button>
+            </div>
+
+            <div class="grid" id="invGrid"></div>
+        </div>
+
+        <div id="history" class="section">
+            <div class="grid" id="historyGrid"></div>
+        </div>
+    </div>
+
+    <div id="fab-cart" onclick="toggleCart()"><i class="fas fa-shopping-cart"></i></div>
+
+    <div class="cart-panel" id="cartPanel">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h2>Cart</h2>
+            <button id="close-cart-btn" onclick="toggleCart()" style="display:none; width:auto; background:none; color:white; font-size:24px;"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="cart-list" id="cartList"><p style="text-align:center; color:#555; margin-top:50px;">Empty</p></div>
+        <div style="border-top:1px solid #333; padding-top:20px;">
+            <div style="display:flex; justify-content:space-between; font-size:18px; margin-bottom:20px;">
+                <span>Total:</span><span style="color:var(--secondary);" id="cartTotal">0.00</span>
+            </div>
+            <button class="btn-primary" onclick="openCheckout()">Checkout</button>
+            <button style="background:#333; color:#fff;" onclick="clearCart()">Clear</button>
+        </div>
+    </div>
+
+    <div class="sidebar">
+        <button class="nav-btn active" onclick="nav('pos')"><i class="fas fa-cash-register"></i></button>
+        <button class="nav-btn" onclick="nav('inventory')"><i class="fas fa-boxes"></i></button>
+        <button class="nav-btn" onclick="nav('history')"><i class="fas fa-history"></i></button>
+    </div>
+
+    <div id="modal" class="modal">
+        <div class="modal-content">
+            <h2 style="color:var(--secondary);">Order Details</h2>
+            <input type="text" id="cName" placeholder="Customer Name">
+            <input type="tel" id="cPhone" placeholder="Phone Number">
+            <select id="cType" onchange="checkType()">
+                <option value="Store Sale">Store Sale</option>
+                <option value="Import Order">Import Order</option>
+            </select>
+            
+            <div id="advanceBox" style="display:none; border:1px solid orange; padding:10px; margin-bottom:10px; border-radius:8px;">
+                <label style="color:orange;">Advance (LKR)</label>
+                <input type="number" id="cAdvance" placeholder="0.00" oninput="calcBalance()">
+                <div style="display:flex; justify-content:space-between;"><span>Balance:</span><span id="cBalance">0.00</span></div>
+            </div>
+
+            <div style="display:flex; gap:10px;">
+                <button class="btn-primary" onclick="processSale()">Print & Save</button>
+                <button style="background:#333;" onclick="closeModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="invoice-print">
+        <div class="inv-header">
+            <div class="inv-logo">MEDUSA NEXTGEN DISPLAY</div>
+            <div style="font-size:12px;">185/12, Swashakthi Place, Niwanthidiya<br>Tel: 0713093767</div>
+        </div>
+        <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:15px;">
+            <div>To: <span id="pCust"></span><br><span id="pPhone"></span></div>
+            <div style="text-align:right;">Rect #: <span id="pId"></span><br>Date: <span id="pDate"></span></div>
+        </div>
+        <table class="inv-table">
+            <thead><tr><th>Item</th><th style="text-align:right;">Amt</th></tr></thead>
+            <tbody id="pItems"></tbody>
+        </table>
+        <div class="inv-totals">
+            <p>Total: <span id="pTotal"></span></p>
+            <div id="pAdvanceSection" style="display:none;">
+                <p>Adv: -<span id="pAdvance"></span></p>
+                <p style="font-weight:bold; border-top:1px solid #000;">Bal: <span id="pBalance"></span></p>
+            </div>
+        </div>
+        <div class="inv-footer"><p id="pNote"></p><p>*** Thank You ***</p></div>
+    </div>
+
+    <script>
+        // --- DATA LOGIC ---
+        let db = JSON.parse(localStorage.getItem('medusaProDBv2')) || { products: [], orders: [] };
+        let cart = [];
+        let tempImg = null;
+
+        window.onload = () => {
+            document.getElementById('sysDate').innerText = new Date().toLocaleDateString();
+            refreshUI();
+        };
+
+        function saveDB() { localStorage.setItem('medusaProDBv2', JSON.stringify(db)); refreshUI(); }
+        
+        function nav(id) {
+            document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            event.currentTarget.classList.add('active');
+        }
+        function toggleCart() { document.getElementById('cartPanel').classList.toggle('open'); }
+
+        // --- IMAGE COMPRESSION ---
+        function previewImage() {
+            const file = document.getElementById('imgInput').files[0];
+            if(file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const img = new Image();
+                    img.src = e.target.result;
+                    img.onload = function() {
+                        const canvas = document.createElement('canvas');
+                        const ctx = canvas.getContext('2d');
+                        const MAX = 150; 
+                        let w = img.width; let h = img.height;
+                        if (w > h) { if (w > MAX) { h *= MAX/w; w = MAX; } } else { if (h > MAX) { w *= MAX/h; h = MAX; } }
+                        canvas.width = w; canvas.height = h;
+                        ctx.drawImage(img, 0, 0, w, h);
+                        tempImg = canvas.toDataURL('image/jpeg', 0.7);
+                        document.getElementById('previewTag').src = tempImg;
+                        document.getElementById('imgPreview').style.display = 'block';
+                    }
+                }
+                reader.readAsDataURL(file);
+            }
+        }
+
+        // --- RENDER UI ---
+        function refreshUI() {
+            const posGrid = document.getElementById('posGrid');
+            const invGrid = document.getElementById('invGrid');
+            posGrid.innerHTML = ''; invGrid.innerHTML = '';
+
+            db.products.forEach(p => {
+                const isImport = p.type === 'import';
+                const isOut = !isImport && p.qty <= 0;
+                
+                const badgeImp = isImport ? '<span class="badge-import">IMPORT</span>' : '';
+                const badgeQty = isImport ? '' : `<span class="badge-qty">Qty: ${p.qty}</span>`;
+                const imgHTML = p.img ? `<img src="${p.img}">` : `<i class="fas fa-microchip"></i>`;
+                const outClass = isOut ? 'out-stock' : '';
+
+                // POS Card
+                posGrid.innerHTML += `
+                    <div class="card ${outClass}" onclick="addToCart(${p.id})">
+                        ${badgeImp} ${badgeQty}
+                        <div class="prod-img-box">${imgHTML}</div>
+                        <div style="font-size:14px; line-height:1.2;">${p.name}</div>
+                        <span class="price">Rs. ${p.price.toLocaleString()}</span>
+                    </div>
+                `;
+
+                // Inventory Card
+                invGrid.innerHTML += `
+                    <div class="card">
+                         <div class="prod-img-box" style="height:60px;">${imgHTML}</div>
+                        <div style="font-weight:bold; font-size:13px;">${p.name}</div>
+                        <div style="font-size:12px; margin:5px 0;">Qty: <strong>${p.qty}</strong></div>
+                        <div>
+                            <button class="btn-stock" onclick="addStock(${p.id})"><i class="fas fa-plus"></i></button>
+                            <button class="btn-danger" onclick="delProd(${p.id})"><i class="fas fa-trash"></i></button>
+                        </div>
+                    </div>
+                `;
+            });
+
+            const histGrid = document.getElementById('historyGrid');
+            histGrid.innerHTML = '';
+            db.orders.slice().reverse().forEach(o => {
+                histGrid.innerHTML += `
+                    <div class="card" style="text-align:left; padding:10px;">
+                        <div style="color:#888; font-size:10px;">#${o.id} | ${o.date}</div>
+                        <div style="font-weight:bold; margin:5px 0;">${o.customer}</div>
+                        <div style="display:flex; justify-content:space-between; font-size:12px;">
+                            <span>${o.type}</span><span style="color:var(--secondary);">Rs. ${o.total.toLocaleString()}</span>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        // --- ACTIONS ---
+        function addNewProduct() {
+            const name = document.getElementById('newProdName').value;
+            const price = document.getElementById('newProdPrice').value;
+            const qty = document.getElementById('newProdQty').value;
+            const type = document.getElementById('newProdType').value;
+            
+            if(!name || !price) return alert("Fill Name and Price");
+            
+            db.products.push({
+                id: Date.now(),
+                name,
+                price: parseFloat(price),
+                qty: parseInt(qty) || 0,
+                type,
+                img: tempImg
+            });
+            
+            tempImg = null;
+            document.getElementById('newProdName').value = '';
+            document.getElementById('newProdPrice').value = '';
+            document.getElementById('newProdQty').value = '';
+            document.getElementById('imgPreview').style.display = 'none';
+            saveDB();
+        }
+
+        function delProd(id) { if(confirm("Delete Item?")) { db.products = db.products.filter(p => p.id !== id); saveDB(); } }
+        
+        function addStock(id) {
+            const p = db.products.find(x => x.id === id);
+            const add = prompt(`Add Stock for ${p.name}. How many?`, "1");
+            if(add && parseInt(add) > 0) {
+                p.qty += parseInt(add);
+                saveDB();
+            }
+        }
+
+        function addToCart(id) {
+            const p = db.products.find(x => x.id === id);
+            // Simple logic: Don't check detailed stock here, visual check only.
+            cart.push(p); updateCart();
+        }
+
+        function updateCart() {
+            const list = document.getElementById('cartList');
+            const totalEl = document.getElementById('cartTotal');
+            list.innerHTML = ''; let total = 0;
+            if(cart.length === 0) list.innerHTML = '<p style="text-align:center; color:#555; margin-top:20px;">Empty</p>';
+            cart.forEach((item, idx) => {
+                total += item.price;
+                list.innerHTML += `
+                    <div class="cart-item">
+                        <div><div style="font-size:14px;">${item.name}</div><small style="color:#aaa;">${item.price}</small></div>
+                        <i class="fas fa-times" style="color:var(--accent);" onclick="cart.splice(${idx},1); updateCart()"></i>
+                    </div>
+                `;
+            });
+            totalEl.innerText = total.toLocaleString();
+        }
+        function clearCart() { cart = []; updateCart(); }
+
+        function openCheckout() {
+            if(cart.length === 0) return alert("Empty Cart");
+            const hasImport = cart.some(x => x.type === 'import');
+            const sel = document.getElementById('cType');
+            if(hasImport) sel.value = 'Import Order'; else sel.value = 'Store Sale';
+            checkType();
+            document.getElementById('modal').style.display = 'flex'; toggleCart();
+        }
+        function closeModal() { document.getElementById('modal').style.display = 'none'; }
+        function checkType() {
+            const type = document.getElementById('cType').value;
+            const box = document.getElementById('advanceBox');
+            if(type === 'Import Order') { box.style.display = 'block'; }
+            else { box.style.display = 'none'; document.getElementById('cAdvance').value = ''; document.getElementById('cBalance').innerText = '0.00'; }
+        }
+        function calcBalance() {
+            const total = cart.reduce((a,b) => a+b.price, 0);
+            const adv = parseFloat(document.getElementById('cAdvance').value) || 0;
+            document.getElementById('cBalance').innerText = (total - adv).toLocaleString();
+        }
+
+        function processSale() {
+            const name = document.getElementById('cName').value;
+            const phone = document.getElementById('cPhone').value;
+            const type = document.getElementById('cType').value;
+            if(!name) return alert("Name Required");
+            const total = cart.reduce((a,b) => a+b.price, 0);
+            const adv = parseFloat(document.getElementById('cAdvance').value) || 0;
+            
+            // REDUCE STOCK LOGIC
+            cart.forEach(cItem => {
+                const prod = db.products.find(p => p.id === cItem.id);
+                if(prod) { prod.qty = prod.qty - 1; }
+            });
+
+            let note = "";
+            if(type === 'Import Order') {
+                const d = new Date(); d.setDate(d.getDate() + 14);
+                note = `IMPORT. Due: ${d.toLocaleDateString()}`;
+            }
+
+            const order = {
+                id: Date.now().toString().slice(-6),
+                date: new Date().toLocaleDateString(),
+                customer: name, phone, items: [...cart],
+                total, advance: adv, balance: total - adv, type, note
+            };
+
+            db.orders.push(order); saveDB(); printReceipt(order);
+            cart = []; updateCart(); closeModal();
+            document.getElementById('cName').value = ''; document.getElementById('cPhone').value = '';
+        }
+
+        function printReceipt(o) {
+            document.getElementById('pId').innerText = o.id;
+            document.getElementById('pDate').innerText = o.date;
+            document.getElementById('pCust').innerText = o.customer;
+            document.getElementById('pPhone').innerText = o.phone;
+            
+            const tb = document.getElementById('pItems'); tb.innerHTML = '';
+            o.items.forEach(i => {
+                tb.innerHTML += `<tr><td>${i.name}</td><td style="text-align:right;">${i.price.toLocaleString()}</td></tr>`;
+            });
+
+            document.getElementById('pTotal').innerText = o.total.toLocaleString();
+            
+            const advSec = document.getElementById('pAdvanceSection');
+            if(o.type === 'Import Order') {
+                advSec.style.display = 'block';
+                document.getElementById('pAdvance').innerText = o.advance.toLocaleString();
+                document.getElementById('pBalance').innerText = o.balance.toLocaleString();
+            } else { advSec.style.display = 'none'; }
+            document.getElementById('pNote').innerText = o.note;
+            window.print();
+        }
+    </script>
+</body>
+</html>
